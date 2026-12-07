@@ -15,6 +15,7 @@ import {
 } from "@/lib/constantes";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,12 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
 
   // Mensaje de WhatsApp para el cliente
   const telefono = orden.cliente.telefono.replace(/\D/g, "");
-  const mensaje = `Hola ${orden.cliente.nombre}, le saludamos de CYM Computadoras e Ingeniería. Su orden ${numeroOrden(orden.id)} (${orden.equipo} ${orden.marca}) se encuentra en estado: ${ESTADO_TEXTO[orden.estado]}. Puede ver el detalle con el código ${orden.codigo} en nuestra página de seguimiento.`;
+  // Link público de seguimiento (localhost o Vercel, según donde corra)
+  const h = await headers();
+  const host = h.get("host") ?? "localhost:3000";
+  const protocolo = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const linkSeguimiento = `${protocolo}://${host}/seguimiento/${orden.codigo}`;
+  const mensaje = `Hola ${orden.cliente.nombre}, le saludamos de CYM Computadoras e Ingeniería. Su orden ${numeroOrden(orden.id)} (${orden.equipo} ${orden.marca}) se encuentra en estado: ${ESTADO_TEXTO[orden.estado]}. Puede ver el avance aquí: ${linkSeguimiento}`;
   const linkWhatsapp = `https://wa.me/${telefono.length === 9 ? "51" + telefono : telefono}?text=${encodeURIComponent(mensaje)}`;
 
   return (
@@ -93,10 +99,16 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
       />
 
       <div className="px-4 lg:px-8">
+        {/* Orden nueva: enviar al cliente el link de seguimiento */}
         {nueva && (
-          <Aviso tipo="ok">
-            Orden registrada. Código de seguimiento: <b>{orden.codigo}</b>. Imprime el comprobante para el cliente.
-          </Aviso>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300">
+            <span>
+              Orden registrada. Código de seguimiento: <b>{orden.codigo}</b>. Envía el link al cliente e imprime el comprobante.
+            </span>
+            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-lg bg-green-600 px-3.5 font-medium text-white hover:bg-green-700">
+              Enviar link por WhatsApp
+            </a>
+          </div>
         )}
         {error && <Aviso>{ERRORES[error] ?? "Ocurrió un error."}</Aviso>}
         {/* Tras cambiar el estado: enviar el aviso al cliente */}
