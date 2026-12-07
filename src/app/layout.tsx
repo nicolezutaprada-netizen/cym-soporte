@@ -13,11 +13,11 @@ const geistInter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | NextAdmin - Next.js Dashboard Kit",
-    default: "NextAdmin - Next.js Dashboard Kit",
+    template: "%s | CYM Soporte Técnico",
+    default: "CYM Soporte Técnico",
   },
   description:
-    "Next.js admin dashboard toolkit with 200+ templates, UI components, and integrations for fast dashboard development.",
+    "Módulo de servicio técnico y garantías de CYM Computadoras e Ingeniería",
 };
 
 export default function RootLayout({
@@ -28,7 +28,7 @@ export default function RootLayout({
   return (
     <html
       suppressHydrationWarning
-      lang="en"
+      lang="es"
       className={cn("h-full overflow-hidden antialiased", geistInter.className)}
     >
       <body className="h-full overflow-hidden bg-background-gray-secondary_alt_2">

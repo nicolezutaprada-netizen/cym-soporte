@@ -1,12 +1,12 @@
 'use client';
 
-import { buttonStyles } from '@/components/tailgrids/core/button';
 import { CollapsibleGroup } from '@/components/tailgrids/core/collapsible';
 import { cn } from '@/utils/cn';
 import { Logo, LogoWithText, LogoWithTextDark } from '@/utils/icon';
+import { salir } from '@/lib/acciones';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Key } from 'react-aria-components';
 import { NAV_DATA } from './data';
 import { CloseIcon, SidebarExpandedIcon, ThreeDots } from './icon';
@@ -25,6 +25,15 @@ export default function Sidebar({
     onItemClick?: () => void;
 }) {
     const pathname = usePathname();
+
+    // Rol del usuario: el técnico no ve "Equipo técnico"
+    const [rol, setRol] = useState<string>('');
+    useEffect(() => {
+        fetch('/api/sesion')
+            .then((r) => r.json())
+            .then((s) => setRol(s?.rol ?? ''))
+            .catch(() => {});
+    }, []);
 
     // Compute which group should be open based on the current route
     const activeGroupKey = useMemo(
@@ -85,7 +94,7 @@ export default function Sidebar({
                     expandedKeys={expandedKeys}
                     onExpandedChange={setExpandedKeys}
                 >
-                    {NAV_DATA.map((section) => (
+                    {navFiltrado(NAV_DATA, rol).map((section) => (
                         <div key={section.label}>
                             {/* Expanded: show section label | Collapsed: show divider between sections */}
                             {isSidebarOpen ? (
@@ -128,26 +137,26 @@ export default function Sidebar({
             {isSidebarOpen && (
                 <div className='px-4 py-4'>
                     <div className='rounded-2xl bg-background-gray-primary px-4 py-5 text-center'>
-                        <p className='mb-2 leading-6 font-semibold text-text-primary'>
-                            Upgrade to Pro
+                        <p className='mb-1 leading-6 font-semibold text-text-primary'>
+                            CYM Computadoras
                         </p>
-                        <small className='text-sm leading-5 tracking-[-0.15px] text-text-tertiary'>
-                            Get all dashboard and 200+ essential UI elements
+                        <small className='text-sm leading-5 text-text-tertiary'>
+                            Soporte Técnico y Garantías
                         </small>
-                        <Link
-                            href='https://nextadmin.co/pricing'
-                            className={buttonStyles({
-                                size: 'lg',
-                                className: 'mt-4 h-10 w-full bg-brand-500',
-                            })}
-                            target='_blank'
-                            rel='noopener noreferrer'
-                        >
-                            Upgrade to Pro
-                        </Link>
+                        <form action={salir} className='mt-3'>
+                            <button className='w-full rounded-lg border border-card-border px-3 py-2 text-sm text-text-primary hover:bg-card-background'>
+                                Cerrar sesión
+                            </button>
+                        </form>
                     </div>
                 </div>
             )}
         </div>
     );
+}
+
+// Quita del menú las opciones solo para administradores
+function navFiltrado(data: typeof NAV_DATA, rol: string) {
+    if (rol !== 'TECNICO') return data;
+    return data.map((sec) => ({ ...sec, items: sec.items.filter((i) => i.url !== '/tecnicos') }));
 }

@@ -1,0 +1,124 @@
+// Esquema de base de datos - Módulo de Servicio Técnico y Garantía (CYM Computadoras)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  ADMIN
+  TECNICO
+}
+
+enum TipoOrden {
+  SERVICIO
+  GARANTIA
+}
+
+enum EstadoOrden {
+  INGRESADO
+  EN_DIAGNOSTICO
+  EN_REPARACION
+  ENVIADO_AUTORIZADO
+  LISTO_ENTREGA
+  ENTREGADO
+}
+
+enum EstadoCotizacion {
+  SIN_COTIZACION
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+}
+
+enum CausaGarantia {
+  MAL_USO
+  SOFTWARE
+  DEFECTO_FABRICA
+}
+
+model Usuario {
+  id        Int       @id @default(autoincrement())
+  nombre    String
+  email     String    @unique
+  password  String
+  rol       Rol       @default(TECNICO)
+  sucursal  String    @default("Principal")
+  activo    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  ordenes   Orden[]
+}
+
+model Cliente {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  documento String   @unique
+  telefono  String
+  email     String?
+  createdAt DateTime @default(now())
+  ordenes   Orden[]
+}
+
+model Orden {
+  id                Int              @id @default(autoincrement())
+  codigo            String           @unique
+  tipo              TipoOrden        @default(SERVICIO)
+  reingreso         Boolean          @default(false)
+  clienteId         Int
+  cliente           Cliente          @relation(fields: [clienteId], references: [id])
+  equipo            String
+  marca             String
+  modelo            String?
+  serie             String?
+  accesorios        String?
+  estadoFisico      String?
+  falla             String
+  diagnostico       String?
+  causaGarantia     CausaGarantia?
+  estado            EstadoOrden      @default(INGRESADO)
+  estadoCotizacion  EstadoCotizacion @default(SIN_COTIZACION)
+  sucursal          String           @default("Principal")
+  tecnicoId         Int?
+  tecnico           Usuario?         @relation(fields: [tecnicoId], references: [id])
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  entregadoAt       DateTime?
+  historial         Historial[]
+  items             ItemCotizacion[]
+  fotos             Foto[]
+}
+
+model Historial {
+  id             Int          @id @default(autoincrement())
+  ordenId        Int
+  orden          Orden        @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  estadoAnterior EstadoOrden?
+  estadoNuevo    EstadoOrden
+  nota           String
+  usuario        String
+  createdAt      DateTime     @default(now())
+}
+
+model ItemCotizacion {
+  id          Int    @id @default(autoincrement())
+  ordenId     Int
+  orden       Orden  @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  descripcion String
+  cantidad    Int
+  precio      Float
+}
+
+// Fotos del equipo (evidencia), guardadas como imagen comprimida en base64
+model Foto {
+  id        Int      @id @default(autoincrement())
+  ordenId   Int
+  orden     Orden    @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  data      String
+  etapa     String   @default("Recepción")
+  usuario   String
+  createdAt DateTime @default(now())
+}

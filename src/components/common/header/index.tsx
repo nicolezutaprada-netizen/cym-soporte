@@ -59,14 +59,14 @@ export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
         {/* Desktop layout (xl+) - original layout */}
         <div className="hidden items-center justify-between xl:flex">
           {/* Left Side - Search */}
-          <div className="max-w-xs flex-1">
-            <SearchBar />
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-text-primary">CYM Computadoras e Ingeniería</p>
+            <p className="text-xs text-text-tertiary">Módulo de Servicio Técnico y Garantías</p>
           </div>
 
           {/* Right Side - Actions */}
           <div className="flex items-center gap-2.5">
             <ThemeToggle />
-            <NotificationsButton />
             <UserProfileButton />
           </div>
         </div>

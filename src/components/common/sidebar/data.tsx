@@ -1,126 +1,20 @@
-import {
-  AlphabetIcon,
-  HomeIcon,
-  PieChartIcon,
-  TableIcon,
-  UserIcon,
-  Widget4Icon,
-  WindowIcon
-} from "./icon";
+import type { ReactNode } from "react";
+import { HomeIcon, TableIcon, UserGroupIcon, WindowIcon } from "./icon";
 
-export const NAV_DATA = [
+// Tipos del menú (los subitems son opcionales)
+type SubItem = { title: string; url: string };
+type NavItem = { title: string; url?: string; icon: ReactNode; items: SubItem[] };
+type NavSection = { label: string; items: NavItem[] };
+
+// Menú lateral del sistema CYM
+export const NAV_DATA: NavSection[] = [
   {
-    label: "MAIN MENU",
+    label: "MENÚ PRINCIPAL",
     items: [
-      {
-        title: "Dashboard",
-        icon: <HomeIcon />,
-        items: [
-          {
-            title: "E-commerce",
-            url: "/",
-          },
-          
-        ],
-      },   
-      {
-        title: "Profile",
-        url: "/profile",
-        icon: <UserIcon />,
-        items: [],
-      },
-      {
-        title: "Forms",
-        icon: <AlphabetIcon />,
-        items: [
-          {
-            title: "Form Elements",
-            url: "/form-elements",
-          },
-        ],
-      },
-      {
-        title: "Tables",
-        url: "/tables",
-        icon: <TableIcon />,
-        items: [
-          {
-            title: "Basic Tables",
-            url: "/tables/basic-tables",
-          },
-        ],
-      },
-      {
-        title: "Pages",
-        icon: <WindowIcon />,
-        items: [
-          {
-            title: "Error Page",
-            url: "/error-page",
-          },
-          {
-            title: "Terms & Conditions",
-            url: "/terms-and-conditions",
-          },
-          {
-            title: "Mail Success",
-            url: "/mail-success",
-          },
-        ],
-      },
-    ],
-  },
-  {
-    label: "OTHERS",
-    items: [
-      {
-        title: "Charts",
-        icon: <PieChartIcon />,
-        items: [
-          {
-            title: "Line Charts",
-            url: "/charts/line-charts",
-          },
-          {
-            title: "Bar Charts",
-            url: "/charts/bar-charts",
-          },
-          {
-            title: "Pie Charts",
-            url: "/charts/pie-charts",
-          },
-        ],
-      },
-      {
-        title: "UI Elements",
-        icon: <Widget4Icon />,
-        items: [
-          {
-            title: "Accordion",
-            url: "/ui-elements/accordion",
-          },
-          {
-            title: "Avatars",
-            url: "/ui-elements/avatars",
-          },
-          {
-            title: "Buttons",
-            url: "/ui-elements/buttons",
-          },
-          {
-            title: "Breadcrumbs",
-            url: "/ui-elements/breadcrumbs",
-          },
-          {
-            title: "Progress",
-            url: "/ui-elements/progress",
-          },
-          {
-            title: "Tooltips",
-            url: "/ui-elements/tooltips",
-          },
-        ],
-      },
+      { title: "Panel general", url: "/", icon: <HomeIcon />, items: [] },
+      { title: "Órdenes de taller", url: "/ordenes", icon: <TableIcon />, items: [] },
+      { title: "Equipo técnico", url: "/tecnicos", icon: <UserGroupIcon />, items: [] },
+      { title: "Seguimiento cliente", url: "/seguimiento", icon: <WindowIcon />, items: [] },
     ],
   },
 ];
