@@ -2,7 +2,7 @@
 
 import { CollapsibleGroup } from '@/components/tailgrids/core/collapsible';
 import { cn } from '@/utils/cn';
-import { Logo, LogoWithText, LogoWithTextDark } from '@/utils/icon';
+import { IconoCym, LogoCym } from '@/components/cym/logo-cym';
 import { salir } from '@/lib/acciones';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -57,14 +57,7 @@ export default function Sidebar({
                 )}
             >
                 <Link href='/'>
-                    {isSidebarOpen ? (
-                        <>
-                            <LogoWithText className='dark:hidden' />
-                            <LogoWithTextDark className='hidden dark:block' />
-                        </>
-                    ) : (
-                        <Logo />
-                    )}
+                    {isSidebarOpen ? <LogoCym /> : <IconoCym />}
                 </Link>
 
                 <button
@@ -155,8 +148,9 @@ export default function Sidebar({
     );
 }
 
-// Quita del menú las opciones solo para administradores
+// Quita del menú las opciones solo para administradores (también mientras carga el rol)
 function navFiltrado(data: typeof NAV_DATA, rol: string) {
-    if (rol !== 'TECNICO') return data;
-    return data.map((sec) => ({ ...sec, items: sec.items.filter((i) => i.url !== '/tecnicos') }));
+    if (rol === 'ADMIN') return data;
+    const soloAdmin = ['/tecnicos', '/ordenes/nueva', '/caja'];
+    return data.map((sec) => ({ ...sec, items: sec.items.filter((i) => !soloAdmin.includes(i.url ?? '')) }));
 }

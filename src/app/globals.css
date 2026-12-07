@@ -7,6 +7,7 @@
 
 @import "./css/default.css";
 @import "./css/dark.css";
+@import "./css/cym.css";
 
 @theme {
   --color-primary-50: var(--primary-50);

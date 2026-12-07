@@ -1,0 +1,41 @@
+/* Animaciones y fondo de las páginas públicas de CYM */
+@keyframes cym-subir { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes cym-flotar { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(40px, -30px) scale(1.15); } }
+@keyframes cym-latido { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, .7); } 100% { box-shadow: 0 0 0 12px rgba(52, 211, 153, 0); } }
+@keyframes cym-brillo { from { left: -60%; } to { left: 130%; } }
+@keyframes cym-llenar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes cym-girar { to { transform: rotate(360deg); } }
+
+.cym-fondo {
+  background-color: #0B0D14;
+  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: cym-cuadricula 8s linear infinite;
+}
+@keyframes cym-cuadricula { to { background-position: 48px 48px; } }
+@keyframes cym-mecer { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.cym-mecer { animation: cym-mecer 6s ease-in-out infinite; }
+.cym-e1, .cym-e2, .cym-e3, .cym-e4 { opacity: 0; animation: cym-subir .8s cubic-bezier(.2,.7,.2,1) forwards; }
+.cym-e2 { animation-delay: .12s; } .cym-e3 { animation-delay: .24s; } .cym-e4 { animation-delay: .36s; }
+.cym-orbe { position: absolute; border-radius: 50%; filter: blur(90px); pointer-events: none; animation: cym-flotar 14s ease-in-out infinite; }
+.cym-vivo { animation: cym-latido 1.8s ease-out infinite; }
+.cym-boton { position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+.cym-boton:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -8px rgba(229,50,59,.7); }
+.cym-boton::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-20deg); animation: cym-brillo 3.2s ease-in-out infinite; }
+.cym-tarjeta { transition: transform .25s, border-color .25s, background-color .25s; }
+.cym-tarjeta:hover { transform: translateY(-6px); border-color: rgba(165,180,252,.5); background-color: rgba(255,255,255,.07); }
+.cym-elevar { transition: transform .25s, box-shadow .25s; }
+.cym-elevar:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -20px rgba(0,0,0,.6); }
+.cym-barra { transform-origin: left; animation: cym-llenar 1s cubic-bezier(.2,.7,.2,1) both; }
+.cym-spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: cym-girar .7s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cym-e1, .cym-e2, .cym-e3, .cym-e4, .cym-orbe, .cym-vivo, .cym-boton::after, .cym-barra, .cym-fondo, .cym-mecer { animation: none !important; opacity: 1 !important; }
+}
+
+/* Panel interno */
+@keyframes cym-crecer { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.cym-columna { transform-origin: bottom; animation: cym-crecer .9s cubic-bezier(.2,.7,.2,1) both; }
+.cym-fila { transition: background-color .15s; }
+.cym-fila:hover { background-color: rgba(229,50,59,.06); }
+@media (prefers-reduced-motion: reduce) { .cym-columna { animation: none !important; } }

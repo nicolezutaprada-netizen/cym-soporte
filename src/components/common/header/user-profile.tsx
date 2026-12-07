@@ -35,7 +35,7 @@ interface UserProfile {
 
 export function UserProfileButton() {
   // Carga el usuario logueado desde /api/sesion
-  const [user, setUser] = useState<UserProfile>({ name: "Usuario", email: "" });
+  const [user, setUser] = useState<UserProfile>({ name: "", email: "" });
   useEffect(() => {
     fetch("/api/sesion")
       .then((r) => r.json())

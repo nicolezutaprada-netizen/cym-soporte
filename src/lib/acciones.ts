@@ -28,6 +28,8 @@ async function obtenerOrdenPermitida(ordenId: number, sesion: Sesion) {
   if (sesion.rol === "TECNICO" && orden.tecnicoId !== sesion.id) {
     throw new Error("No tienes permiso sobre esta orden");
   }
+  // Una orden anulada ya no se puede modificar
+  if (orden.anulada) redirect(`/ordenes/${ordenId}?error=anulada`);
   return orden;
 }
 
@@ -167,7 +169,7 @@ export async function asignarTecnico(form: FormData) {
   const motivo = txt(form, "motivo");
 
   const orden = await prisma.orden.findUnique({ where: { id: ordenId }, include: { tecnico: true } });
-  if (!orden) return;
+  if (!orden || orden.anulada) return;
 
   const nuevo = tecnicoId ? await prisma.usuario.findUnique({ where: { id: tecnicoId } }) : null;
   const esTransferencia = orden.tecnicoId !== null && orden.tecnicoId !== tecnicoId;
@@ -221,7 +223,8 @@ export async function cambiarEstado(form: FormData) {
   });
 
   revalidatePath(`/ordenes/${ordenId}`);
-  redirect(`/ordenes/${ordenId}`);
+  // Después de cambiar el estado se ofrece avisar al cliente por WhatsApp
+  redirect(`/ordenes/${ordenId}?avisar=1`);
 }
 
 // ---------- COTIZACIÓN ----------
@@ -265,7 +268,7 @@ export async function responderCotizacion(form: FormData) {
   const acepta = form.get("respuesta") === "ACEPTADA";
 
   const orden = await prisma.orden.findUnique({ where: { id: ordenId } });
-  if (!orden) return;
+  if (!orden || orden.anulada) return;
 
   // Si acepta pasa a reparación; si rechaza queda listo para devolver sin reparar
   const nuevoEstado = acepta ? "EN_REPARACION" : "LISTO_ENTREGA";
@@ -316,4 +319,103 @@ export async function agregarFotos(form: FormData) {
   });
 
   revalidatePath(`/ordenes/${ordenId}`);
+}
+
+// Solo el admin quita una foto (ej. subida por error); queda en el historial
+export async function eliminarFoto(form: FormData) {
+  const sesion = await requerirAdmin();
+  const fotoId = Number(form.get("fotoId"));
+  const ordenId = Number(form.get("ordenId"));
+
+  const orden = await prisma.orden.findUnique({ where: { id: ordenId } });
+  if (!orden) return;
+  // En una orden anulada no se cambia nada
+  if (orden.anulada) redirect(`/ordenes/${ordenId}?error=anulada`);
+
+  // Borra solo si la foto pertenece a esta orden
+  const borradas = await prisma.foto.deleteMany({ where: { id: fotoId, ordenId } });
+  if (borradas.count === 0) return;
+
+  await prisma.historial.create({
+    data: {
+      ordenId,
+      estadoAnterior: orden.estado,
+      estadoNuevo: orden.estado,
+      nota: "Se eliminó una foto de evidencia.",
+      usuario: sesion.nombre,
+    },
+  });
+
+  revalidatePath(`/ordenes/${ordenId}`);
+}
+
+// ---------- ANULAR ----------
+
+// Solo el admin anula: la orden no se borra, queda marcada con el motivo
+export async function anularOrden(form: FormData) {
+  const sesion = await requerirAdmin();
+  const ordenId = Number(form.get("ordenId"));
+  const motivo = txt(form, "motivo");
+
+  const orden = await prisma.orden.findUnique({ where: { id: ordenId } });
+  if (!orden || orden.anulada) return;
+  // El motivo es obligatorio
+  if (!motivo) redirect(`/ordenes/${ordenId}?error=motivo`);
+  // Un equipo ya entregado no se anula
+  if (orden.estado === "ENTREGADO") redirect(`/ordenes/${ordenId}?error=entregada`);
+
+  await prisma.orden.update({
+    where: { id: ordenId },
+    data: {
+      anulada: true,
+      motivoAnulacion: motivo,
+      anuladaAt: new Date(),
+      historial: {
+        create: {
+          estadoAnterior: orden.estado,
+          estadoNuevo: orden.estado,
+          nota: `Orden anulada. Motivo: ${motivo}`,
+          usuario: sesion.nombre,
+        },
+      },
+    },
+  });
+
+  revalidatePath(`/ordenes/${ordenId}`);
+  redirect(`/ordenes/${ordenId}`);
+}
+
+// ---------- CAJA ----------
+
+// Caja cobra según la liquidación y entrega el equipo (cierra la orden)
+export async function cobrarYEntregar(form: FormData) {
+  const sesion = await requerirAdmin();
+  const ordenId = Number(form.get("ordenId"));
+  const monto = Math.max(0, Number(form.get("monto")) || 0);
+  const metodo = txt(form, "metodo") || "Efectivo";
+
+  const orden = await prisma.orden.findUnique({ where: { id: ordenId } });
+  // Solo se cobran órdenes listas para entrega y no anuladas
+  if (!orden || orden.anulada || orden.estado !== "LISTO_ENTREGA") return;
+
+  await prisma.orden.update({
+    where: { id: ordenId },
+    data: {
+      estado: "ENTREGADO",
+      entregadoAt: new Date(),
+      montoCobrado: monto,
+      metodoPago: metodo,
+      historial: {
+        create: {
+          estadoAnterior: orden.estado,
+          estadoNuevo: "ENTREGADO",
+          nota: `Equipo entregado al cliente. Cobrado en caja: S/ ${monto.toFixed(2)} (${metodo}).`,
+          usuario: sesion.nombre,
+        },
+      },
+    },
+  });
+
+  revalidatePath("/caja");
+  redirect(`/caja?cobrado=${ordenId}`);
 }

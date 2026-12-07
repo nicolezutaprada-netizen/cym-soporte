@@ -10,6 +10,8 @@ export function isPathActive(href: string, pathname: string): boolean {
     return pathname === "/";
   }
 
+  // "Registrar ingreso" tiene su propia opción en el menú
+  if (href === "/ordenes" && pathname === "/ordenes/nueva") return false;
   return pathname === href || pathname.startsWith(href + "/");
 }
 

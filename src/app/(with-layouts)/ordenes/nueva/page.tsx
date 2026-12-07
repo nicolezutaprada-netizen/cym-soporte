@@ -18,13 +18,13 @@ export default async function NuevaOrdenPage({ searchParams }: Props) {
 
   return (
     <>
-      <Encabezado titulo="Registrar ingreso de equipo" subtitulo="Formato de recepción — CYM Computadoras e Ingeniería" />
+      <Encabezado volver="/ordenes" icono="mas" titulo="Registrar ingreso de equipo" subtitulo="Formato de recepción — CYM Computadoras e Ingeniería" />
 
       <div className="px-4 lg:px-8">
         {error && <Aviso>Completa todos los campos obligatorios (*).</Aviso>}
 
-        <form action={crearOrden} className="space-y-5">
-          <Tarjeta titulo="Tipo de ingreso">
+        <form action={crearOrden} className="cym-e2 space-y-5">
+          <Tarjeta titulo="Tipo de ingreso" icono="ordenes">
             <div className="grid gap-4 md:grid-cols-3">
               <div>
                 <label className={labelCls}>Tipo *</label>
@@ -54,7 +54,7 @@ export default async function NuevaOrdenPage({ searchParams }: Props) {
             </label>
           </Tarjeta>
 
-          <Tarjeta titulo="1. Datos del cliente">
+          <Tarjeta titulo="1. Datos del cliente" icono="usuario">
             <div className="grid gap-4 md:grid-cols-4">
               <div>
                 <label className={labelCls}>DNI / RUC *</label>
@@ -75,7 +75,7 @@ export default async function NuevaOrdenPage({ searchParams }: Props) {
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo="2. Equipo o componente">
+          <Tarjeta titulo="2. Equipo o componente" icono="equipo">
             <div className="grid gap-4 md:grid-cols-4">
               <div>
                 <label className={labelCls}>Equipo / Parte *</label>
@@ -104,11 +104,11 @@ export default async function NuevaOrdenPage({ searchParams }: Props) {
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo="3. Falla reportada / servicio solicitado">
+          <Tarjeta titulo="3. Falla reportada / servicio solicitado" icono="llave">
             <textarea name="falla" required rows={4} className={inputCls} placeholder="Describe el problema que reporta el cliente" />
           </Tarjeta>
 
-          <Tarjeta titulo="4. Fotos de recepción (estado físico, serie, accesorios)">
+          <Tarjeta titulo="4. Fotos de recepción (estado físico, serie, accesorios)" icono="camara">
             <SelectorFotos />
           </Tarjeta>
 

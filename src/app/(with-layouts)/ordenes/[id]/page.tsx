@@ -1,7 +1,8 @@
 // Detalle y gestión de una orden: estado, diagnóstico, cotización, asignación e historial
+import BotonConfirmar from "@/components/cym/boton-confirmar";
 import SelectorFotos from "@/components/cym/selector-fotos";
 import { Aviso, btnCls, btnSecCls, EstadoBadge, Encabezado, inputCls, labelCls, Tarjeta } from "@/components/cym/ui";
-import { agregarFotos, agregarItem, asignarTecnico, cambiarEstado, eliminarItem, responderCotizacion } from "@/lib/acciones";
+import { agregarFotos, agregarItem, anularOrden, eliminarFoto, asignarTecnico, cambiarEstado, eliminarItem, responderCotizacion } from "@/lib/acciones";
 import { requerirSesion } from "@/lib/auth";
 import {
   CAUSA_TEXTO,
@@ -20,19 +21,28 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; nueva?: string }>;
+  searchParams: Promise<{ error?: string; nueva?: string; avisar?: string }>;
 };
+
+// Título de la pestaña: "Orden #000004"
+export async function generateMetadata({ params }: Props) {
+  const { id } = await params;
+  return { title: `Orden ${numeroOrden(Number(id))}` };
+}
 
 const ERRORES: Record<string, string> = {
   nota: "Escribe una nota de avance para cambiar el estado.",
   entrega: "Solo el administrador puede marcar la orden como entregada.",
   diagnostico: "Primero registra el diagnóstico; la cotización se hace después del servicio.",
+  anulada: "Esta orden está anulada y ya no se puede modificar.",
+  motivo: "Escribe el motivo para anular la orden.",
+  entregada: "Un equipo ya entregado no se puede anular.",
 };
 
 export default async function OrdenDetallePage({ params, searchParams }: Props) {
   const sesion = await requerirSesion();
   const { id } = await params;
-  const { error, nueva } = await searchParams;
+  const { error, nueva, avisar } = await searchParams;
 
   const orden = await prisma.orden.findUnique({
     where: { id: Number(id) },
@@ -49,6 +59,8 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
   if (sesion.rol === "TECNICO" && orden.tecnicoId !== sesion.id) redirect("/ordenes");
 
   const esAdmin = sesion.rol === "ADMIN";
+  // Se puede modificar si no está anulada ni entregada
+  const editable = !orden.anulada && orden.estado !== "ENTREGADO";
   const tecnicos = esAdmin
     ? await prisma.usuario.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } })
     : [];
@@ -64,6 +76,8 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
   return (
     <>
       <Encabezado
+        volver="/ordenes"
+        icono="ordenes"
         titulo={`Orden ${numeroOrden(orden.id)}`}
         subtitulo={`${TIPO_TEXTO[orden.tipo]} · Código de seguimiento ${orden.codigo}`}
         accion={
@@ -71,7 +85,7 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
             <Link href={`/comprobante/${orden.id}`} target="_blank" className={btnSecCls}>
               Comprobante PDF / QR
             </Link>
-            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className={`${btnCls} bg-green-600!`}>
+            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className={btnSecCls}>
               Avisar por WhatsApp
             </a>
           </div>
@@ -85,15 +99,34 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
           </Aviso>
         )}
         {error && <Aviso>{ERRORES[error] ?? "Ocurrió un error."}</Aviso>}
+        {/* Tras cambiar el estado: enviar el aviso al cliente */}
+        {avisar && !orden.anulada && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300">
+            <span>
+              Estado actualizado a <b>{ESTADO_TEXTO[orden.estado]}</b>. Avísale al cliente por WhatsApp.
+            </span>
+            <a href={linkWhatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-lg bg-green-600 px-3.5 font-medium text-white hover:bg-green-700">
+              Enviar WhatsApp al cliente
+            </a>
+          </div>
+        )}
+        {orden.anulada && (
+          <Aviso>
+            Orden anulada{orden.anuladaAt ? ` el ${fechaHora(orden.anuladaAt)}` : ""}. Motivo: <b>{orden.motivoAnulacion}</b>
+          </Aviso>
+        )}
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="cym-e2 grid gap-5 lg:grid-cols-3">
           {/* Columna izquierda: datos y acciones */}
           <div className="space-y-5 lg:col-span-2">
-            <Tarjeta titulo="Datos de la orden">
+            <Tarjeta titulo="Datos de la orden" icono="equipo">
               <div className="mb-4 flex flex-wrap items-center gap-3">
                 <EstadoBadge estado={orden.estado} />
+                {orden.anulada && (
+                  <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">Anulada</span>
+                )}
                 {orden.reingreso && (
-                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs text-red-700">Reingreso por garantía</span>
+                  <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">Reingreso por garantía</span>
                 )}
                 <span className="text-xs text-text-tertiary">Ingreso: {fechaHora(orden.createdAt)}</span>
               </div>
@@ -108,15 +141,18 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
                 <Dato titulo="Estado físico" valor={orden.estadoFisico ?? "-"} />
                 <Dato titulo="Técnico" valor={orden.tecnico?.nombre ?? "Sin asignar"} />
                 <Dato titulo="Sucursal" valor={orden.sucursal} />
+                {orden.montoCobrado !== null && (
+                  <Dato titulo="Cobrado en caja" valor={`S/ ${orden.montoCobrado.toFixed(2)} · ${orden.metodoPago ?? ""}`} />
+                )}
               </dl>
-              <div className="mt-4 rounded-lg bg-background-gray-primary p-3 text-sm">
+              <div className="mt-4 rounded-lg border border-card-border p-4 text-sm">
                 <p className="text-xs text-text-tertiary">Falla reportada</p>
                 <p className="text-text-primary">{orden.falla}</p>
               </div>
               {orden.diagnostico && (
-                <div className="mt-3 rounded-lg bg-blue-50 p-3 text-sm">
-                  <p className="text-xs text-blue-600">Diagnóstico técnico</p>
-                  <p className="text-gray-800">{orden.diagnostico}</p>
+                <div className="mt-3 rounded-lg border border-card-border p-4 text-sm">
+                  <p className="text-xs text-text-tertiary">Diagnóstico técnico</p>
+                  <p className="text-text-primary">{orden.diagnostico}</p>
                 </div>
               )}
               {orden.causaGarantia && (
@@ -127,21 +163,38 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
             </Tarjeta>
 
             {/* Fotos del equipo */}
-            <Tarjeta titulo={`Fotos del equipo / evidencia (${orden.fotos.length})`}>
+            <Tarjeta titulo={`Fotos del equipo / evidencia (${orden.fotos.length})`} icono="camara">
               {orden.fotos.length === 0 ? (
                 <p className="mb-3 text-sm text-text-tertiary">No hay fotos adjuntas en esta orden.</p>
               ) : (
                 <div className="mb-4 flex flex-wrap gap-3">
                   {orden.fotos.map((f) => (
-                    <a key={f.id} href={`/api/foto/${f.id}`} target="_blank" rel="noopener noreferrer" className="text-center">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/foto/${f.id}`} alt={f.etapa} className="size-28 rounded-lg object-cover hover:opacity-80" />
+                    <div key={f.id} className="text-center">
+                      <a href={`/api/foto/${f.id}`} target="_blank" rel="noopener noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/api/foto/${f.id}`} alt={f.etapa} className="size-28 rounded-lg border border-card-border object-cover transition hover:opacity-80" />
+                      </a>
                       <span className="mt-1 block text-[11px] text-text-tertiary">{f.etapa}</span>
-                    </a>
+                      {/* Quitar foto: solo admin y si la orden no está anulada */}
+                      {esAdmin && !orden.anulada && (
+                        <form action={eliminarFoto}>
+                          <input type="hidden" name="fotoId" value={f.id} />
+                          <input type="hidden" name="ordenId" value={orden.id} />
+                          <BotonConfirmar
+                            pequeno
+                            texto="Quitar"
+                            pregunta="¿Quitar esta foto?"
+                            confirmar="Sí, quitar"
+                            className="text-[11px] font-medium text-red-600 hover:underline dark:text-red-400"
+                          />
+                        </form>
+                      )}
+                    </div>
                   ))}
                 </div>
               )}
-              {orden.estado !== "ENTREGADO" && (
+              {/* Se pueden subir fotos en cualquier orden, salvo las anuladas */}
+              {!orden.anulada && (
                 <form action={agregarFotos} className="space-y-3">
                   <input type="hidden" name="ordenId" value={orden.id} />
                   {/* key: reinicia el selector después de subir */}
@@ -152,8 +205,8 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
             </Tarjeta>
 
             {/* Cambio de estado */}
-            {orden.estado !== "ENTREGADO" && (
-              <Tarjeta titulo="Diagnóstico y cambio de estado">
+            {editable && (
+              <Tarjeta titulo="Diagnóstico y cambio de estado" icono="llave">
                 <form key={`estado-${orden.historial.length}`} action={cambiarEstado} className="space-y-4">
                   <input type="hidden" name="ordenId" value={orden.id} />
                   <div className="grid gap-4 md:grid-cols-2">
@@ -195,7 +248,7 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
             )}
 
             {/* Cotización */}
-            <Tarjeta titulo={`Cotización · ${COTIZACION_TEXTO[orden.estadoCotizacion]}`}>
+            <Tarjeta titulo={`Cotización · ${COTIZACION_TEXTO[orden.estadoCotizacion]}`} icono="dinero">
               {orden.items.length > 0 && (
                 <table className="mb-4 w-full text-sm">
                   <thead className="border-b border-card-border text-xs text-text-tertiary">
@@ -212,10 +265,10 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
                       <tr key={i.id} className="border-b border-card-border">
                         <td className="py-2">{i.descripcion}</td>
                         <td className="py-2 text-right">{i.cantidad}</td>
-                        <td className="py-2 text-right">S/ {i.precio.toFixed(2)}</td>
-                        <td className="py-2 text-right">S/ {(i.cantidad * i.precio).toFixed(2)}</td>
+                        <td className="py-2 pl-2 text-right whitespace-nowrap">S/ {i.precio.toFixed(2)}</td>
+                        <td className="py-2 pl-2 text-right whitespace-nowrap">S/ {(i.cantidad * i.precio).toFixed(2)}</td>
                         <td className="py-2 text-right">
-                          {orden.estadoCotizacion === "PENDIENTE" && (
+                          {editable && orden.estadoCotizacion === "PENDIENTE" && (
                             <form action={eliminarItem}>
                               <input type="hidden" name="id" value={i.id} />
                               <input type="hidden" name="ordenId" value={orden.id} />
@@ -229,7 +282,7 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
                       <td colSpan={3} className="py-2 text-right font-semibold">
                         Total
                       </td>
-                      <td className="py-2 text-right font-semibold">S/ {total.toFixed(2)}</td>
+                      <td className="py-2 pl-2 text-right font-semibold whitespace-nowrap">S/ {total.toFixed(2)}</td>
                       <td />
                     </tr>
                   </tbody>
@@ -238,7 +291,7 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
 
               {/* Agregar ítems: solo mientras no haya respuesta del cliente */}
               {(orden.estadoCotizacion === "SIN_COTIZACION" || orden.estadoCotizacion === "PENDIENTE") &&
-                orden.estado !== "ENTREGADO" && (
+                editable && (
                   <form action={agregarItem} className="grid gap-3 md:grid-cols-6">
                     <input type="hidden" name="ordenId" value={orden.id} />
                     <input name="descripcion" required placeholder="Repuesto o mano de obra" className={`${inputCls} md:col-span-3`} />
@@ -248,18 +301,18 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
                   </form>
                 )}
 
-              {!orden.diagnostico && (
+              {editable && !orden.diagnostico && (
                 <p className="mt-2 text-xs text-text-tertiary">La cotización se habilita después de registrar el diagnóstico.</p>
               )}
 
               {/* Respuesta del cliente (solo admin) */}
-              {esAdmin && orden.estadoCotizacion === "PENDIENTE" && (
+              {esAdmin && editable && orden.estadoCotizacion === "PENDIENTE" && (
                 <form action={responderCotizacion} className="mt-4 flex flex-wrap gap-2">
                   <input type="hidden" name="ordenId" value={orden.id} />
-                  <button name="respuesta" value="ACEPTADA" className={`${btnCls} bg-green-600!`}>
+                  <button name="respuesta" value="ACEPTADA" className={btnCls}>
                     Cliente aceptó
                   </button>
-                  <button name="respuesta" value="RECHAZADA" className={`${btnCls} bg-red-600!`}>
+                  <button name="respuesta" value="RECHAZADA" className={`${btnSecCls} text-red-600 dark:text-red-400`}>
                     Cliente rechazó
                   </button>
                 </form>
@@ -269,8 +322,8 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
 
           {/* Columna derecha: asignación e historial */}
           <div className="space-y-5">
-            {esAdmin && orden.estado !== "ENTREGADO" && (
-              <Tarjeta titulo={orden.tecnicoId ? "Transferir orden" : "Asignar técnico"}>
+            {esAdmin && editable && (
+              <Tarjeta titulo={orden.tecnicoId ? "Transferir orden" : "Asignar técnico"} icono="transferir">
                 <form key={`asignar-${orden.historial.length}`} action={asignarTecnico} className="space-y-3">
                   <input type="hidden" name="ordenId" value={orden.id} />
                   <div>
@@ -297,14 +350,38 @@ export default async function OrdenDetallePage({ params, searchParams }: Props) 
               </Tarjeta>
             )}
 
-            <Tarjeta titulo="Historial de la orden">
+            {/* Anular: solo admin, no se borra la orden */}
+            {esAdmin && editable && (
+              <Tarjeta titulo="Anular orden" icono="alerta">
+                <form action={anularOrden} className="space-y-3">
+                  <input type="hidden" name="ordenId" value={orden.id} />
+                  <p className="text-xs text-text-tertiary">
+                    La orden no se borra: queda registrada como anulada con el motivo, la fecha y quién lo hizo.
+                  </p>
+                  <div>
+                    <label className={labelCls}>Motivo *</label>
+                    <input name="motivo" required className={inputCls} placeholder="Ej.: el cliente retiró su equipo sin reparar" />
+                  </div>
+                  <BotonConfirmar
+                    texto="Anular orden"
+                    pregunta="¿Seguro que quieres anular esta orden? No se puede deshacer."
+                    confirmar="Sí, anular"
+                    className={`${btnSecCls} w-full justify-center text-red-600 dark:text-red-400`}
+                  />
+                </form>
+              </Tarjeta>
+            )}
+
+            <Tarjeta titulo="Historial de la orden" icono="historial">
               <ol className="space-y-4">
                 {orden.historial.map((h) => (
-                  <li key={h.id} className="border-l-2 border-brand-500 pl-3">
-                    <p className="text-xs font-semibold text-brand-500">
-                      {h.estadoAnterior && h.estadoAnterior !== h.estadoNuevo
-                        ? `${ESTADO_TEXTO[h.estadoAnterior]} → ${ESTADO_TEXTO[h.estadoNuevo]}`
-                        : ESTADO_TEXTO[h.estadoNuevo]}
+                  <li key={h.id} className="relative border-l border-card-border pl-4"><span className="absolute top-1.5 -left-[4.5px] size-2 rounded-full border-2 border-card-background bg-text-tertiary" />
+                    <p className="text-xs font-medium text-text-primary">
+                      {h.nota.startsWith("Orden anulada")
+                        ? "Anulada"
+                        : h.estadoAnterior && h.estadoAnterior !== h.estadoNuevo
+                          ? `${ESTADO_TEXTO[h.estadoAnterior]} → ${ESTADO_TEXTO[h.estadoNuevo]}`
+                          : ESTADO_TEXTO[h.estadoNuevo]}
                     </p>
                     <p className="text-sm text-text-primary">{h.nota}</p>
                     <p className="text-xs text-text-tertiary">

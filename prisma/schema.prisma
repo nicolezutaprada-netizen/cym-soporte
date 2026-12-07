@@ -87,6 +87,11 @@ model Orden {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   entregadoAt       DateTime?
+  anulada           Boolean          @default(false)
+  motivoAnulacion   String?
+  anuladaAt         DateTime?
+  montoCobrado      Float?
+  metodoPago        String?
   historial         Historial[]
   items             ItemCotizacion[]
   fotos             Foto[]

@@ -40,8 +40,8 @@ export default function SelectorFotos() {
 
   return (
     <div>
-      <label className="flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-card-border px-4 py-5 text-sm text-text-tertiary hover:border-brand-500">
-        {cargando ? "Procesando fotos..." : "📷 Seleccionar fotos del equipo (máx. 6)"}
+      <label className="flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-card-border px-4 py-6 text-sm text-text-tertiary hover:border-brand-500">
+        {cargando ? "Procesando fotos..." : "Seleccionar fotos del equipo (máx. 6)"}
         <input type="file" accept="image/*" multiple onChange={alSeleccionar} className="hidden" />
       </label>
 
